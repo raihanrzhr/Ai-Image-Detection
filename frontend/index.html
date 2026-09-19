@@ -91,6 +91,16 @@
                             </div>
                         </div>
 
+                        <!-- Alert / Notifikasi Error File Non-Gambar -->
+                        <div id="fileTypeError" class="hidden flex items-start gap-3 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-semibold transition-all duration-300">
+                            <svg class="w-5 h-5 shrink-0 text-rose-400 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <div class="flex-1">
+                                <p id="fileTypeErrorMessage">File yang diunggah bukan merupakan gambar! Silakan pilih file gambar dengan format PNG, JPG, atau JPEG.</p>
+                            </div>
+                        </div>
+
                         <!-- Tombol Submit -->
                         <button type="submit" id="submitBtn" class="w-full text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 focus:ring-4 focus:ring-indigo-500/30 font-semibold rounded-xl text-sm px-6 py-3.5 shadow-lg shadow-indigo-600/20 hover:shadow-indigo-500/30 transition-all duration-300 text-center disabled:opacity-50 disabled:cursor-not-allowed transform active:scale-[0.99] flex items-center justify-center gap-2">
                             <span>Analisis Gambar</span>

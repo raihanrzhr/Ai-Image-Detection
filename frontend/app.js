@@ -12,12 +12,44 @@ document.addEventListener('DOMContentLoaded', () => {
     // const resultConfidence = document.getElementById('resultConfidence');
     const errorMessage = document.getElementById('errorMessage');
 
+    const fileTypeError = document.getElementById('fileTypeError');
+    const fileTypeErrorMessage = document.getElementById('fileTypeErrorMessage');
+
     // Endpoint FastAPI
     const API_URL = 'https://farhanangga89-ai-image-detection.hf.space/predict';
 
+    function showFileError(message) {
+        if (fileTypeError && fileTypeErrorMessage) {
+            fileTypeErrorMessage.textContent = message || 'File yang diunggah bukan merupakan gambar! Silakan pilih file gambar dengan format PNG, JPG, atau JPEG.';
+            fileTypeError.classList.remove('hidden');
+        }
+    }
+
+    function hideFileError() {
+        if (fileTypeError) {
+            fileTypeError.classList.add('hidden');
+        }
+    }
+
+    function isImageFile(file) {
+        if (!file) return false;
+        if (file.type && file.type.startsWith('image/')) return true;
+        return /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(file.name);
+    }
+
     // Fungsi terpusat untuk memproses dan menampilkan preview gambar
     function processFile(file) {
-        if (!file || !file.type.startsWith('image/')) return;
+        if (!file) return;
+
+        if (!isImageFile(file)) {
+            showFileError('File yang diunggah bukan merupakan gambar! Silakan pilih file gambar dengan format PNG, JPG, atau JPEG.');
+            imageInput.value = '';
+            previewContainer.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            return;
+        }
+
+        hideFileError();
 
         const reader = new FileReader();
         reader.onload = function(e) {
@@ -34,7 +66,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listener untuk memunculkan preview gambar saat file dipilih lewat tombol
     imageInput.addEventListener('change', function() {
         const file = this.files[0];
-        processFile(file);
+        if (file) {
+            processFile(file);
+        }
     });
 
     // Implementasi Fitur Drag & Drop
@@ -61,14 +95,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const files = e.dataTransfer.files;
             if (files && files.length > 0) {
                 const file = files[0];
-                if (file.type.startsWith('image/')) {
-                    // Sync dengan elemen input file
-                    const dataTransfer = new DataTransfer();
-                    dataTransfer.items.add(file);
-                    imageInput.files = dataTransfer.files;
-
-                    processFile(file);
+                if (!isImageFile(file)) {
+                    showFileError('File yang diunggah bukan merupakan gambar! Silakan pilih file gambar dengan format PNG, JPG, atau JPEG.');
+                    imageInput.value = '';
+                    previewContainer.classList.add('hidden');
+                    return;
                 }
+
+                // Sync dengan elemen input file
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                imageInput.files = dataTransfer.files;
+
+                processFile(file);
             }
         });
     }
@@ -83,6 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (changeImageBtn) {
         changeImageBtn.addEventListener('click', () => {
+            hideFileError();
             imageInput.click();
         });
     }
@@ -93,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             previewContainer.classList.add('hidden');
             resultContainer.classList.add('hidden');
             errorMessage.classList.add('hidden');
+            hideFileError();
         });
     }
 
@@ -101,7 +142,17 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault(); // Mencegah halaman reload
 
         const file = imageInput.files[0];
-        if (!file) return;
+        if (!file) {
+            showFileError('Silakan pilih atau unggah gambar terlebih dahulu.');
+            return;
+        }
+
+        if (!isImageFile(file)) {
+            showFileError('File yang diunggah bukan merupakan gambar! Silakan pilih file gambar dengan format PNG, JPG, atau JPEG.');
+            return;
+        }
+
+        hideFileError();
 
         // Siapkan objek FormData untuk dikirim sebagai multipart/form-data
         const formData = new FormData();
