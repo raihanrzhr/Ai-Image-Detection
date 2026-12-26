@@ -8,6 +8,8 @@ import torch.nn as nn
 # PERBAIKAN: Menambahkan 'models' pada impor torchvision
 from torchvision import transforms, models 
 from PIL import Image
+import numpy as np
+import cv2
 
 app = FastAPI(title="Image Classification API")
 
@@ -57,14 +59,67 @@ except Exception as e:
     print(f"Gagal memuat model: {e}")
     print(f"Pastikan file {MODEL_PATH} ada di dalam direktori yang benar.")
 
-# 4. Transformasi Gambar
+# 4. Mitigasi Watermark / Timestamp (Inpainting)
+def mitigate_watermark(
+    img: Image.Image,
+    top_ratio: float = 0.09,
+    bottom_ratio: float = 0.09,
+    left_ratio: float = 0.14,
+    corner_height_ratio: float = 0.14,
+    inpaint_center: bool = False,
+    center_w_ratio: float = 0.30,
+    center_h_ratio: float = 0.14
+) -> Image.Image:
+    """
+    Hapus area watermark/tanggal menggunakan OpenCV INPAINT_TELEA.
+    """
+    img_np = np.array(img.convert("RGB"))
+    h, w = img_np.shape[:2]
+    mask = np.zeros((h, w), dtype=np.uint8)
+
+    # Strip atas
+    top_h = int(h * top_ratio)
+    if top_h > 0:
+        mask[0:top_h, :] = 255
+
+    # Strip bawah
+    bottom_h = int(h * bottom_ratio)
+    if bottom_h > 0:
+        mask[h - bottom_h:h, :] = 255
+
+    # Pojok kiri-atas & kiri-bawah
+    left_w = int(w * left_ratio)
+    corner_h = int(h * corner_height_ratio)
+    if left_w > 0 and corner_h > 0:
+        mask[0:corner_h, 0:left_w] = 255
+        mask[h - corner_h:h, 0:left_w] = 255
+
+    # Opsional: area tengah (untuk watermark transparan di tengah)
+    if inpaint_center:
+        cw = int(w * center_w_ratio)
+        ch = int(h * center_h_ratio)
+        cx0 = (w - cw) // 2
+        cy0 = (h - ch) // 2
+        mask[cy0:cy0 + ch, cx0:cx0 + cw] = 255
+
+    # Jika mask kosong (semua parameter 0), kembalikan gambar asli
+    if mask.sum() == 0:
+        return img.convert("RGB")
+
+    # Inpainting dengan algoritma TELEA
+    img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
+    inpainted = cv2.inpaint(img_bgr, mask, inpaintRadius=5, flags=cv2.INPAINT_TELEA)
+    result = cv2.cvtColor(inpainted, cv2.COLOR_BGR2RGB)
+    return Image.fromarray(result)
+
+# 5. Transformasi Gambar
 transform = transforms.Compose([
     transforms.Resize((224, 224)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
 ])
 
-# 5. Endpoint Prediksi
+# 6. Endpoint Prediksi
 @app.post("/predict")
 async def predict_image(file: UploadFile = File(...)):
     if model is None:
@@ -80,7 +135,10 @@ async def predict_image(file: UploadFile = File(...)):
         
         # Buka sebagai gambar menggunakan Pillow
         image = Image.open(io.BytesIO(contents)).convert("RGB")
-        
+
+        # Lakukan mitigasi watermark/timestamp (inpainting) sebelum transformasi
+        image = mitigate_watermark(image)
+
         # Terapkan transformasi (resize, tensor, normalize)
         input_tensor = transform(image).unsqueeze(0) 
         input_tensor = input_tensor.to(device)
